@@ -167,9 +167,32 @@ def test_classify_message_raises_without_categories(monkeypatch) -> None:
 def test_client_requires_api_key(monkeypatch) -> None:
     import classifier.llm_classify as m
 
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(LLMClassificationError, match="ANTHROPIC_API_KEY"):
+        m._client()
+
+    monkeypatch.setenv("RECRUITING_LLM_PROVIDER", "cursor")
     monkeypatch.delenv("CURSOR_API_KEY", raising=False)
     with pytest.raises(LLMClassificationError, match="CURSOR_API_KEY"):
         m._client()
+
+
+def test_daily_call_cap_stops_the_call_before_it_is_sent(monkeypatch) -> None:
+    import json
+    import os
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    import classifier.llm_classify as m
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    Path(os.environ["LLM_CALL_LOG"]).write_text(
+        "".join(json.dumps({"ts": now, "source": "job-tracker", "step": "reply_draft"}) + "\n" for _ in range(2))
+    )
+    monkeypatch.setenv("RECRUITING_LLM_DAILY_CALL_CAP", "2")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")  # pragma: allowlist secret
+    with pytest.raises(LLMClassificationError, match="Daily LLM call cap reached: 2 calls"):
+        m.classify_message(from_address="a@b.c", subject="s", body="b", valid_categories=["newsletter"])
 
 
 def test_load_category_names_missing_and_present(tmp_path) -> None:
