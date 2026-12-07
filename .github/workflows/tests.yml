@@ -22,8 +22,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # fail_under = 80 in .coveragerc makes pytest-cov (via --cov) exit
-      # non-zero if classifier/'s coverage drops below 80%, so this step
-      # is both the test run and the coverage gate. See COVERAGE.md.
+      # --cov with no value measures the `source` list in .coveragerc:
+      # classifier/, contacts/, contacts_app/ and scripts/. fail_under = 80
+      # there makes pytest-cov exit non-zero if the combined total drops
+      # below 80%. See COVERAGE.md.
       - name: Run tests with coverage
-        run: python -m pytest tests/ --cov=classifier --cov-branch --cov-report=term-missing
+        run: python -m pytest tests/ --cov --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
+
+      # Hard per-file gate: every measured file must have at least 85% of
+      # its lines covered, so one untested file cannot hide behind the total.
+      - name: Check per-file coverage
+        run: python scripts/check_per_file_coverage.py --fail-under 85
