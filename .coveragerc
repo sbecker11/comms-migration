@@ -1,15 +1,22 @@
 [run]
-source = classifier
+# Everything with Python in it is measured, so a file no test imports shows
+# up at 0% instead of going unnoticed. Per-file floor: 85% of lines, checked
+# by scripts/check_per_file_coverage.py --fail-under 85 (run by
+# scripts/coverage.sh and .github/workflows/tests.yml). See COVERAGE.md.
+source =
+    classifier
+    contacts
+    contacts_app
+    scripts
 branch = true
 omit =
     */__main__.py
 
 [report]
-# Hard CI gate, raised 70 -> 80 on 2026-08-19 (actual combined coverage is
-# ~96%, well clear of this floor) — see COVERAGE.md and
-# .github/workflows/tests.yml. Interim step toward the aspirational 90%
-# per-file target; use scripts/check_per_file_coverage.py for that softer,
-# report-only per-file check.
+# Hard gate on the combined total (lines + branches) across all four
+# measured folders, raised 70 -> 80 on 2026-08-19. The stricter gate is
+# per file: scripts/check_per_file_coverage.py --fail-under 85, enforced
+# since 2026-12-06 — see COVERAGE.md and .github/workflows/tests.yml.
 fail_under = 80
 show_missing = true
 skip_covered = false
