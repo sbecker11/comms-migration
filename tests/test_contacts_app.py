@@ -240,6 +240,35 @@ def test_contact_detail_keeps_the_list_filters_for_the_way_back(client: TestClie
     assert parse_qs(html.unescape(hidden)) == query
 
 
+def test_contact_detail_drops_the_default_page_and_page_size_from_the_way_back(client: TestClient):
+    # Not given at all, and given as the defaults: neither is carried.
+    for params in ({}, {"page": 1, "per_page": 25}):
+        page = client.get("/contacts/a1:ABPerson", params=params).text
+        query, anchor = back_link(page)
+        assert query == {}
+        assert anchor == "contact-a1_ABPerson"
+        assert 'name="return_query" value=""' in page
+
+    # One default beside one real choice: only the real choice is carried.
+    query, _ = back_link(client.get("/contacts/a1:ABPerson", params={"page": 1, "per_page": 50}).text)
+    assert query == {"per_page": ["50"]}
+    query, _ = back_link(client.get("/contacts/a1:ABPerson", params={"page": 3, "per_page": 25}).text)
+    assert query == {"page": ["3"]}
+
+
+def test_contact_detail_keeps_values_that_only_look_like_another_default(client: TestClient):
+    # Page 25 and a page size of 1 are real choices, and so is a search for "25".
+    page = client.get(
+        "/contacts/a1:ABPerson",
+        params={"q": "25", "group": "1", "page": 25, "per_page": 1},
+    ).text
+    query, _ = back_link(page)
+    assert query == {"q": ["25"], "group": ["1"], "page": ["25"], "per_page": ["1"]}
+
+    query, _ = back_link(client.get("/contacts/a1:ABPerson", params={"q": "false"}).text)
+    assert query == {"q": ["false"]}
+
+
 def test_contact_detail_says_how_many_duplicate_cards_match(client: TestClient, contacts_path: Path):
     replace_contacts(
         contacts_path,
