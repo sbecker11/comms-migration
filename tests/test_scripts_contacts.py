@@ -147,6 +147,9 @@ def test_default_contacts_personal_can_include_deleted(tmp_path: Path, monkeypat
 
     assert run(default_contacts_personal, monkeypatch, "--input", path, "--include-deleted") == 0
     assert capsys.readouterr().out == "Assigned Personal to 2 contact(s).\n"
+    # The deleted contact gains Personal and stays deleted.
+    groups = {c["id"]: c["groups"] for c in store.load(path)["contacts"]}
+    assert groups == {"a": ["Personal"], "c": ["Personal", "Is Deleted"]}
 
 
 def test_default_contacts_personal_missing_file(tmp_path: Path, monkeypatch, capsys):

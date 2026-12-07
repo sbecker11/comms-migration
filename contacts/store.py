@@ -71,7 +71,10 @@ def default_unassigned_contacts_to_personal(
             continue
         if not include_deleted and is_deleted_group(groups):
             continue
-        update_standard_groups(contact, ["Personal"])
+        # update_standard_groups replaces every standard group, so hand back
+        # the ones already there ("Is Deleted") or the contact is undeleted.
+        kept = [g for g in migrate_groups(groups) if g in STANDARD_GROUPS]
+        update_standard_groups(contact, ["Personal", *kept])
         updated += 1
     return updated
 

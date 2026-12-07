@@ -90,6 +90,24 @@ def test_default_unassigned_contacts_to_personal_can_include_deleted():
     assert "Personal" in data["contacts"][0]["groups"]
 
 
+def test_default_unassigned_contacts_to_personal_leaves_deleted_contacts_deleted():
+    data = {
+        "contacts": [
+            card("c", groups=["Is Deleted"]),
+            card("d", groups=["Friends", "is deleted"]),
+        ]
+    }
+    assert store.default_unassigned_contacts_to_personal(data, include_deleted=True) == 2
+    by_id = {c["id"]: c["groups"] for c in data["contacts"]}
+    assert by_id == {
+        "c": ["Personal", "Is Deleted"],
+        "d": ["Friends", "Personal", "Is Deleted"],
+    }
+    # Both now have a hub, so a second run changes nothing.
+    assert store.default_unassigned_contacts_to_personal(data, include_deleted=True) == 0
+    assert all(store.is_deleted_group(c["groups"]) for c in data["contacts"])
+
+
 def test_update_standard_groups_replaces_hub_groups_and_keeps_other_groups():
     contact = card("a", groups=["Friends", "Hub-Professional", "Personal"])
     store.update_standard_groups(contact, ["Professional"])
