@@ -164,19 +164,18 @@ def contact_detail(
             contact,
             data["meta"],
             data,
+            # Each value is dropped only when it equals its own default.
             return_query=urlencode(
                 {
                     k: v
-                    for k, v in {
-                        "q": q,
-                        "group": group,
-                        "page": page,
-                        "per_page": per_page,
-                        "include_deleted": str(include_deleted).lower()
-                        if include_deleted
-                        else "",
+                    for k, (v, default) in {
+                        "q": (q, ""),
+                        "group": (group, ""),
+                        "page": (page, 1),
+                        "per_page": (per_page, 25),
+                        "include_deleted": ("true" if include_deleted else "", ""),
                     }.items()
-                    if v not in ("", "1", "25", "false")
+                    if v != default
                 }
             ),
         ),
