@@ -211,13 +211,14 @@ ciphertext until unlocked:
 ## Tests & coverage
 
 ```bash
-# Full classifier/ suite with line + branch coverage (uses .venv when present;
-# installs pytest-cov into that env if missing). Exits non-zero on failure.
-# Also prints a soft per-file ≥90% report (see COVERAGE.md).
+# Full suite with line + branch coverage (uses .venv when present; installs
+# pytest-cov into that env if missing). Exits non-zero if a test fails or if
+# any measured file is below 85% line coverage (see COVERAGE.md).
 ./scripts/coverage.sh
 ```
 
-Coverage is measured for the `classifier/` package (what `tests/` exercises).
+Coverage is measured for `classifier/`, `contacts/`, `contacts_app/` and
+`scripts/` (the `source` list in `.coveragerc`).
 Policy and omit allowlist: [`COVERAGE.md`](../COVERAGE.md).
 For a workspace rollup with the sibling repos:
 
