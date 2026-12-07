@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Run the comms-migration (classifier/) test suite with line + branch coverage.
+# Run the comms-migration test suite with line + branch coverage, then fail
+# if any measured file is below 85% line coverage.
+# Measured source is the `source` list in .coveragerc: classifier/, contacts/,
+# contacts_app/ and scripts/. See COVERAGE.md.
 # Usage: ./scripts/coverage.sh   (from repo root, or any cwd)
 set -euo pipefail
 
@@ -27,13 +30,13 @@ if ! "$PY" -c "import pytest_cov" 2>/dev/null; then
   fi
 fi
 
-echo "=== comms-migration coverage (classifier/) ==="
+echo "=== comms-migration coverage (classifier/ contacts/ contacts_app/ scripts/) ==="
 echo "Python: $PY"
 echo
 
 set +e
 "$PY" -m pytest tests/ \
-  --cov=classifier \
+  --cov \
   --cov-branch \
   --cov-report=term \
   --cov-report=json:coverage.json \
@@ -85,11 +88,22 @@ if combined_pct is not None:
     print(f"  Combined (cov):    {color_pct(combined_pct, digits=0)}")
 else:
     print(f"  Combined (cov):    {combined_raw}%")
-print("  Note: coverage measured for classifier/ (the tested package), not contacts/ or scripts/.")
+print("  Measured: classifier/, contacts/, contacts_app/, scripts/ (see .coveragerc).")
 print("  Colors: green ≥90% · yellow ≥70% · red <70%")
 PY
   echo
-  "$PY" "$ROOT/scripts/check_per_file_coverage.py" --threshold 90 || true
+  # Hard per-file gate: every measured file must be at 85% line coverage or
+  # more. --threshold 90 only controls which files the report lists.
+  set +e
+  "$PY" "$ROOT/scripts/check_per_file_coverage.py" --threshold 90 --fail-under 85
+  per_file_rc=$?
+  set -e
+else
+  echo "error: coverage.json was not written, so the per-file check did not run." >&2
+  per_file_rc=1
 fi
 
-exit "$pytest_rc"
+if [[ "$pytest_rc" -ne 0 ]]; then
+  exit "$pytest_rc"
+fi
+exit "$per_file_rc"

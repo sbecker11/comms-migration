@@ -100,4 +100,14 @@ def _log_env_key_source(key: str) -> None:
     print(f"[comms-migration] {key}: loaded from {source} ({len(value)} chars).")
 
 
-_log_env_key_source("CURSOR_API_KEY")
+def _llm_key_env() -> str:
+    """The key the configured LLM provider needs. job-tracker's `llm_provider` owns the choice."""
+    try:
+        from classifier.llm_classify import _load_provider
+
+        return _load_provider().key_env()
+    except Exception:  # noqa: BLE001 — a diagnostic line must never block the import
+        return "ANTHROPIC_API_KEY"  # pragma: allowlist secret
+
+
+_log_env_key_source(_llm_key_env())

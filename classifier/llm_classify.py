@@ -5,8 +5,9 @@ handles known contacts and known bulk-mail domains for free. This keeps
 per-message cost near zero for the bulk of recurring mail while still
 covering new/one-off senders.
 
-Uses Grok 4.7 High Fast through Cursor Ultra: this is a high-volume,
-low-complexity classification task (pick one of ~13 fixed categories).
+Uses the provider job-tracker's `llm_provider` selects (`RECRUITING_LLM_PROVIDER`):
+Claude Haiku 4.5 on the Anthropic API, or Grok through a Cursor plan. This is a
+high-volume, low-complexity classification task (pick one of ~13 fixed categories).
 """
 
 from __future__ import annotations
@@ -24,7 +25,6 @@ import yaml
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = os.environ.get("COMMS_CLASSIFIER_LLM_MODEL", "grok-4.7")
 MAX_BODY_CHARS = 4_000
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -54,8 +54,11 @@ def _log_call(*, model: str, input_tokens: int, output_tokens: int, cost_usd: fl
         pass
 
 
-# Grok 4.7 Fast, USD per million tokens. Estimates Cursor Models pool use.
+# USD per million tokens. The Claude row is from
+# platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-05). The
+# Grok row is Grok 4.7 Fast and estimates Cursor Models pool use.
 _MODEL_PRICING_USD_PER_MTOK = {
+    "claude-haiku-4-5": {"input": 1.00, "output": 5.00, "cache_read": 0.10},
     "grok-4.7": {"input": 4.00, "output": 12.00, "cache_read": 1.00},
 }
 
@@ -76,25 +79,44 @@ class LLMClassificationError(RuntimeError):
     """Raised when the LLM call fails or returns unusable output."""
 
 
-def _load_cursor_messages():
-    """Load the shared client without importing the job_tracker package."""
-    import importlib.util
+_PROVIDER_MODULE = None
 
-    path = REPO_ROOT.parent / "job-tracker" / "src" / "job_tracker" / "pipeline" / "cursor_llm.py"
-    spec = importlib.util.spec_from_file_location("recruiting_cursor_llm", path)
-    if spec is None or spec.loader is None:
-        raise LLMClassificationError(f"Cursor Grok client not found at {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+
+def _load_provider():
+    """Load job-tracker's provider module without importing the job_tracker package.
+
+    It picks the service (Anthropic API or Cursor Grok) and enforces the daily
+    call cap shared by both repos. Loaded once so the cap's call window is kept.
+    """
+    global _PROVIDER_MODULE
+    if _PROVIDER_MODULE is None:
+        import importlib.util
+
+        path = REPO_ROOT.parent / "job-tracker" / "src" / "job_tracker" / "pipeline" / "llm_provider.py"
+        spec = importlib.util.spec_from_file_location("recruiting_llm_provider", path)
+        if spec is None or spec.loader is None or not path.is_file():
+            raise LLMClassificationError(f"LLM provider module not found at {path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _PROVIDER_MODULE = module
+    return _PROVIDER_MODULE
+
+
+def _default_model() -> str:
+    override = os.environ.get("COMMS_CLASSIFIER_LLM_MODEL")
+    if override:
+        return override
+    try:
+        return _load_provider().default_model("extract")
+    except LLMClassificationError:
+        return "claude-haiku-4-5"
+
+
+DEFAULT_MODEL = _default_model()
 
 
 def _client():
-    module = _load_cursor_messages()
-    try:
-        return module.CursorMessages()
-    except module.CursorLLMError as exc:
-        raise LLMClassificationError(str(exc)) from exc
+    return _load_provider().client(timeout_s=120.0, error_cls=LLMClassificationError)
 
 
 def _load_category_names(actions_path: Path = DEFAULT_ACTIONS_PATH) -> list[str]:

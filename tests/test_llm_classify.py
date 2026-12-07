@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +12,11 @@ from classifier.llm_classify import (
 )
 
 VALID_CATEGORIES = ["news", "social", "spam_unknown", "active_client"]
+
+# The LLM client and the daily call cap live in job-tracker, checked out next to
+# this repo in the workspace. CI checks out comms-migration alone.
+_PROVIDER_FILE = Path(__file__).resolve().parents[2] / "job-tracker" / "src" / "job_tracker" / "pipeline" / "llm_provider.py"
+needs_job_tracker = pytest.mark.skipif(not _PROVIDER_FILE.is_file(), reason="needs the sibling job-tracker checkout")
 
 
 class _FakeUsage:
@@ -164,12 +170,49 @@ def test_classify_message_raises_without_categories(monkeypatch) -> None:
         )
 
 
+@needs_job_tracker
 def test_client_requires_api_key(monkeypatch) -> None:
     import classifier.llm_classify as m
 
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(LLMClassificationError, match="ANTHROPIC_API_KEY"):
+        m._client()
+
+    monkeypatch.setenv("RECRUITING_LLM_PROVIDER", "cursor")
     monkeypatch.delenv("CURSOR_API_KEY", raising=False)
     with pytest.raises(LLMClassificationError, match="CURSOR_API_KEY"):
         m._client()
+
+
+def test_without_the_job_tracker_sibling_the_error_is_clear_and_the_model_has_a_default(monkeypatch, tmp_path) -> None:
+    import classifier.llm_classify as m
+
+    monkeypatch.setattr(m, "REPO_ROOT", tmp_path / "comms-migration")
+    monkeypatch.setattr(m, "_PROVIDER_MODULE", None)
+    monkeypatch.delenv("COMMS_CLASSIFIER_LLM_MODEL", raising=False)
+    assert m._default_model() == "claude-haiku-4-5"
+    with pytest.raises(LLMClassificationError, match="LLM provider module not found"):
+        m._client()
+
+    monkeypatch.setenv("COMMS_CLASSIFIER_LLM_MODEL", "some-model")
+    assert m._default_model() == "some-model"
+
+
+@needs_job_tracker
+def test_daily_call_cap_stops_the_call_before_it_is_sent(monkeypatch) -> None:
+    import os
+    from datetime import datetime, timezone
+
+    import classifier.llm_classify as m
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    Path(os.environ["LLM_CALL_LOG"]).write_text(
+        "".join(json.dumps({"ts": now, "source": "job-tracker", "step": "reply_draft"}) + "\n" for _ in range(2))
+    )
+    monkeypatch.setenv("RECRUITING_LLM_DAILY_CALL_CAP", "2")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")  # pragma: allowlist secret
+    with pytest.raises(LLMClassificationError, match="Daily LLM call cap reached: 2 calls"):
+        m.classify_message(from_address="a@b.c", subject="s", body="b", valid_categories=["newsletter"])
 
 
 def test_load_category_names_missing_and_present(tmp_path) -> None:

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Soft (or optionally hard) per-file line-coverage check against coverage.json.
+"""Per-file line-coverage check against coverage.json.
 
 Default: report-only (exit 0). Pass --fail-under N to exit 1 when any measured
-file or the package total is below N.
+file or the overall total is below N. scripts/coverage.sh and CI run it with
+--fail-under 85 as a hard gate (see COVERAGE.md).
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         default=None,
         metavar="N",
-        help="If set, exit 1 when any file or totals fall below N (soft gate). "
+        help="If set, exit 1 when any file or the overall total falls below N. "
         "Omit for report-only (exit 0).",
     )
     args = ap.parse_args(argv)

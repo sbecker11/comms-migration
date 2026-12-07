@@ -52,11 +52,11 @@ ALWAYS_PROFESSIONAL_DOMAINS = frozenset({"spexture.com"})
 
 
 def normalize_phone_e164(value: str) -> str | None:
+    # normalize_phone_digits has already dropped the 1 from an 11-digit NANP
+    # number, so ten digits covers both "(555) …" and "+1 (555) …".
     digits = normalize_phone_digits(value)
     if len(digits) == 10:
         return f"+1{digits}"
-    if len(digits) == 11 and digits.startswith("1"):
-        return f"+{digits}"
     if len(digits) >= 8:
         return f"+{digits}"
     return None
