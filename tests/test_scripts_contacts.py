@@ -177,7 +177,7 @@ def _contacts_for_export(path: Path) -> None:
                 "id": "b",
                 "first_name": "Blake",
                 "last_name": "Rowan",
-                "emails": [{"label": "Home", "value": "blake@gmail.com"}],
+                "emails": [{"label": "Home", "value": "made-up-fixture-address@gmail.com"}],
                 "groups": ["Personal"],
             },
         ],
@@ -194,7 +194,7 @@ def test_export_senders_cli_writes_the_file_and_prints_a_summary(tmp_path: Path,
 
     written = yaml.safe_load(output.read_text(encoding="utf-8"))
     assert written["professional"]["emails"] == ["avery@acme-widgets.test"]
-    assert written["personal"]["emails"] == ["blake@gmail.com"]
+    assert written["personal"]["emails"] == ["made-up-fixture-address@gmail.com"]
     assert written["overrides"] == [{"email": "keep@example.test"}]
     out = capsys.readouterr().out.splitlines()
     assert out[0] == f"Wrote {output}"

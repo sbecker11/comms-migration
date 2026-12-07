@@ -78,7 +78,14 @@ def _mixed_contacts() -> dict:
                 phones=["(555) 010-0101"],
                 groups=["Professional"],
             ),
-            card("p2", "Blake", "Rowan", emails=["blake@gmail.com"], phones=["555-0102"], groups=["Personal"]),
+            card(
+                "p2",
+                "Blake",
+                "Rowan",
+                emails=["made-up-fixture-address@gmail.com"],
+                phones=["555-0102"],
+                groups=["Personal"],
+            ),
             card("p3", "Casey", "Stone", emails=["casey@shared-co.test"], groups=["Personal"]),
             card("p4", "Devon", "Tran", emails=["devon@shared-co.test"], groups=["Professional"]),
             card("p5", "Emery", "Vale", emails=["emery@deleted-co.test"], groups=["Professional", "Is Deleted"]),
@@ -91,7 +98,7 @@ def test_collect_sender_entries_splits_addresses_by_hub():
     hubs, summary = es.collect_sender_entries(_mixed_contacts())
 
     assert hubs["professional"]["emails"] == {"avery@acme-widgets.test", "devon@shared-co.test"}
-    assert hubs["personal"]["emails"] == {"blake@gmail.com", "casey@shared-co.test"}
+    assert hubs["personal"]["emails"] == {"made-up-fixture-address@gmail.com", "casey@shared-co.test"}
     assert hubs["professional"]["phones"] == {"+15550100101"}
     # A seven-digit number is too short to route on; the UK number is kept.
     assert hubs["personal"]["phones"] == {"+442079460958"}
@@ -166,7 +173,7 @@ def test_build_senders_document_is_sorted_with_a_personal_default():
         "emails": ["avery@acme-widgets.test", "devon@shared-co.test"],
         "phones": ["+15550100101"],
     }
-    assert doc["personal"]["emails"] == ["blake@gmail.com", "casey@shared-co.test"]
+    assert doc["personal"]["emails"] == ["casey@shared-co.test", "made-up-fixture-address@gmail.com"]
     assert doc["overrides"] == []
     assert doc["default"] == "personal"
     assert list(doc) == ["professional", "personal", "overrides", "default"]
