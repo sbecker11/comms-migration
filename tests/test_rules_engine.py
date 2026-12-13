@@ -672,3 +672,32 @@ def test_known_hub_domain_also_matches_subdomain(tmp_path: Path) -> None:
     match = engine.classify("notifications@mail.examplecorp.com")
     assert match is not None
     assert match.category == "active_client"
+
+
+def test_real_config_files_shawns_forwards_as_recruiter_job() -> None:
+    # job-tracker triage reads only recruiter_job; a forward Shawn sends
+    # himself is his pick (job-tracker REQUIREMENTS ING-1c), so it must get
+    # there by rule, not by an LLM call that filed some under "ai".
+    engine = RulesEngine()
+    for sender, subject in [
+        ("scbboston@gmail.com", "Fwd: DataAnnotation has a Frontend Engineer (part-time) - AI Trainer opening now"),
+        ("scbboston@gmail.com", "FW: Data Engineer — Draper"),
+        ("shawn.becker@spexture.com", "Fwd: Staff Full Stack Engineer at Fanatics Inc."),
+    ]:
+        hit = engine.classify(sender, to_address="shawnbecker.recruiting@gmail.com", subject=subject)
+        assert hit is not None and hit.category == "recruiter_job", (sender, subject, hit)
+
+    reply = engine.classify("scbboston@gmail.com", subject="Re: Data Engineer — Draper")
+    assert reply is None or reply.category != "recruiter_job"
+    other = engine.classify("someone@example.org", subject="Fwd: Data Engineer")
+    assert other is None or other.category != "recruiter_job"
+    github = engine.classify(
+        "scbboston@gmail.com",
+        to_address="shawnbecker.recruiting+errormessages@gmail.com",
+        subject="Fwd: [sbecker11/job-tracker] Run failed: tests",
+    )
+    assert github is not None and github.category == "github_error"
+    stray = engine.classify(
+        "scbboston@gmail.com", to_address="shawnbecker.recruiting+errormessages@gmail.com", subject="Fwd: note"
+    )
+    assert stray is None or stray.category != "recruiter_job"

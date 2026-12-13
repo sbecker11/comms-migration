@@ -112,6 +112,29 @@ rules:
     action:
       add_label: github_error
 
+  # A job alert or posting Shawn forwards to himself is his pick, and
+  # job-tracker's triage reads only recruiter_job (its REQUIREMENTS ING-1c).
+  # Without this rule each forward went to the LLM, which filed some under
+  # ai. Below the GitHub rules, which also start from scbboston forwards.
+  - description: "Job posting Shawn forwarded to himself"
+    active: true
+    combinator: all
+    expressions:
+      - field: from_url_pattern
+        comparator: matches
+        value: '(?i)^(scbboston@gmail\.com|shawnbecker\.recruiting@gmail\.com|sbecker@alum\.mit\.edu|[\w.+-]+@spexture\.com)$'
+      - field: subject_pattern
+        comparator: matches
+        value: '(?i)^\s*(fwd?|fw)\s*:'
+      - field: to
+        comparator: does_not_contain
+        value: "+errormessages"
+      - field: to
+        comparator: does_not_contain
+        value: "+runfailures"
+    action:
+      add_label: recruiter_job
+
   # --- Highest priority — never auto-archive, regardless of topic ---
   - description: "Security alerts (Google)"
     active: true
