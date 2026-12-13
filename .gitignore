@@ -1,3 +1,4 @@
+# Location: comms-migration/.gitignore — part of the comms-migration repo (sbecker11/comms-migration)
 contacts/Contacts.yaml
 .venv/
 __pycache__/

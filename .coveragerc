@@ -1,3 +1,4 @@
+# Location: comms-migration/.coveragerc — part of the comms-migration repo (sbecker11/comms-migration)
 [run]
 # Everything with Python in it is measured, so a file no test imports shows
 # up at 0% instead of going unnoticed. Per-file floor: 85% of lines, checked

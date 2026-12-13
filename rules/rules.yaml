@@ -1,3 +1,4 @@
+# Location: comms-migration/rules/rules.yaml — part of the comms-migration repo (sbecker11/comms-migration)
 # rules/rules.yaml — Layer 3 fast-path rule list. LIVE as of 2026-07-04,
 # replacing the old rules/category_rules.yaml domain/email dicts.
 #

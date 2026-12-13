@@ -1,3 +1,4 @@
+# Location: comms-migration/rules/actions.yaml — part of the comms-migration repo (sbecker11/comms-migration)
 # Classifier actions (Layer 3) — mirrors Appendix C of comms-migration-runbook.md
 # Executed by Nextiva workflows (professional voice/SMS) or the Phase 5 Python
 # classifier (classifier/) for email across all mapped accounts.
