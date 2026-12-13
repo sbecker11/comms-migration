@@ -1,3 +1,4 @@
+<!-- Location: comms-migration/contacts/README.md — part of the comms-migration repo (sbecker11/comms-migration) -->
 # Contacts.yaml editor
 
 Browse and edit `contacts/Contacts.yaml` — extracted from macOS Contacts, used to build destination rules for comms migration.

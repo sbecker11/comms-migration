@@ -1,3 +1,4 @@
+<!-- Location: comms-migration/README.md — part of the comms-migration repo (sbecker11/comms-migration) -->
 # comms-migration
 
 **Routing** — where mail goes (hubs, contacts, sender rules, Gmail classify/label).
@@ -7,7 +8,7 @@ Processing after mail arrives is **not** owned here → sibling
 [`recruiting-automation`](../recruiting-automation/).
 
 Umbrella install / ops: [`../README.md`](../README.md) (or [`docs/WORKSPACE.md`](docs/WORKSPACE.md))  
-Secrets / git-crypt: [`../SECRETS.md`](docs/SECRETS.md) (or [`docs/SECRETS.md`](docs/SECRETS.md))  
+Secrets / git-crypt: [`docs/SECRETS.md`](docs/SECRETS.md) (identical copy in each sibling)  
 Full historical detail: [`docs/REFERENCE.md`](docs/REFERENCE.md)  
 Runbook: [`comms-migration-runbook.md`](comms-migration-runbook.md) ·  
 Routing record: [`routing-inventory.md`](routing-inventory.md)
@@ -37,7 +38,7 @@ Never `git add -f` either real file. Commit **policy**; ignore **who**.
 ```bash
 cp pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 
-# Unlock .env (see ../SECRETS.md), then:
+# Unlock .env (see docs/SECRETS.md), then:
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
@@ -54,7 +55,7 @@ python scripts/run_classifier.py --account recruiting_funnel --dry-run --limit 1
 |------|---------|
 | Regenerate routing table | `python scripts/export_senders_cli.py` |
 | Default unassigned → Personal | `python scripts/default_contacts_personal.py` |
-| Contacts UI | `python contacts_app/main.py` |
+| Contacts UI | `uvicorn contacts_app.main:app --reload --port 8080` |
 | Classify (dry-run) | `python scripts/run_classifier.py --account recruiting_funnel --dry-run --limit 25` |
 | Validate rules | `python scripts/validate_rules.py` |
 | Dead-rule telemetry | `python scripts/check_dead_rules.py` |
@@ -88,5 +89,5 @@ Deep OAuth / spam-sweep / Z3 notes: [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
 ## `.env` / git-crypt
 
-Tracked + encrypted. Unlock steps: [`../SECRETS.md`](docs/SECRETS.md)  
+Tracked + encrypted. Unlock steps: [`docs/SECRETS.md`](docs/SECRETS.md)  
 (key file: `~/.git-crypt-keys/comms-migration.key`).
