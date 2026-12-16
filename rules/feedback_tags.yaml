@@ -1,0 +1,57 @@
+# rules/feedback_tags.yaml — config for scripts/learn_from_feedback.py.
+#
+# Shawn forwards a misfiled or unfiled message to
+#   shawnbecker.recruiting+<tag>@gmail.com
+# meaning "this belongs in Category/<category>". The learner reads those
+# forwards, pulls the ORIGINAL sender out of the quoted forward, and
+# proposes (or with --apply, adds) sender-domain rules to rules/rules.yaml.
+#
+# Guardrails live here so they are reviewed like any other rule change.
+
+hub_address: shawnbecker.recruiting@gmail.com
+
+# tag (the +suffix) -> Category/* name it trains. Phase 1: political only.
+# Add tags one at a time once the previous one has run cleanly for a week.
+tags:
+  political: political
+
+# A sender domain must appear in at least this many tagged forwards before
+# it is proposed. 1 is safe for political (campaign domains are
+# unambiguous); raise it for fuzzier categories.
+min_domain_count: 1
+
+# Subject phrases are REPORT-ONLY (never auto-applied): a phrase must
+# appear in at least this many tagged forwards to be listed.
+min_phrase_count: 3
+
+# Never propose a domain the engine already resolves to one of these
+# categories — a forward that contradicts them is reported as a conflict
+# for a human to look at, not learned.
+protected_categories:
+  - recruiter_job
+  - active_client
+  - personal
+  - medical
+  - insurance
+  - financial_admin
+  - billing
+  - security_alert
+  - church
+
+# Shared mailbox providers: a single person's address there says nothing
+# about the whole domain, so these are never proposed.
+freemail_domains:
+  - gmail.com
+  - googlemail.com
+  - yahoo.com
+  - outlook.com
+  - hotmail.com
+  - live.com
+  - msn.com
+  - icloud.com
+  - me.com
+  - mac.com
+  - aol.com
+  - proton.me
+  - protonmail.com
+  - comcast.net
