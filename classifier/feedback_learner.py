@@ -211,8 +211,8 @@ def apply_domain_rules(
     validate: bool = True,
 ) -> str:
     """Insert from_url_pattern expressions for `domains` into the first
-    active rule whose action is `add_label: <category>` and which already
-    matches on from_url_pattern. Raises ValueError if no such rule exists
+    active `combinator: any` rule whose action is `add_label: <category>`
+    and which already matches on from_url_pattern. Raises ValueError if no such rule exists
     (add one by hand first — the learner never invents rules or ordering).
     """
     if not domains:
@@ -229,6 +229,10 @@ def apply_domain_rules(
         if re.search(r"^\s+active:\s*false\s*$", text, re.MULTILINE):
             continue
         if "from_url_pattern" not in text:
+            continue
+        # Only an OR-list of senders can take another sender; adding one to a
+        # combinator: all rule (e.g. the +political forward rule) would never match.
+        if not re.search(r"^\s+combinator:\s*any\s*$", text, re.MULTILINE):
             continue
         action_idx = next(
             (start + j for j, ln in enumerate(block) if re.match(r"^    action:\s*$", ln)), None

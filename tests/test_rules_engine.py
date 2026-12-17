@@ -701,3 +701,25 @@ def test_real_config_files_shawns_forwards_as_recruiter_job() -> None:
         "scbboston@gmail.com", to_address="shawnbecker.recruiting+errormessages@gmail.com", subject="Fwd: note"
     )
     assert stray is None or stray.category != "recruiter_job"
+
+
+def test_real_config_files_plus_tag_forwards_by_tag() -> None:
+    # Mail hotkeys (2026-12-16): ⌃⌥⌘F forwards leads to +leads, ⌃⌥⌘P forwards
+    # political mail to +political. A +political forward must never reach
+    # job-tracker triage via the self-forward recruiter_job rule.
+    engine = RulesEngine()
+    lead = engine.classify(
+        "scbboston@gmail.com",
+        to_address="shawnbecker.recruiting+leads@gmail.com",
+        subject="Fwd: Senior Data Engineer — Acme",
+    )
+    assert lead is not None and lead.category == "recruiter_job"
+    for subject in ["Fwd: FINAL NOTICE: chip in before midnight", "FW: Your vote matters"]:
+        hit = engine.classify(
+            "scbboston@gmail.com",
+            to_address="shawnbecker.recruiting+political@gmail.com",
+            subject=subject,
+        )
+        assert hit is not None and hit.category == "political", (subject, hit)
+    stranger = engine.classify("someone@example.org", to_address="shawnbecker.recruiting+political@gmail.com")
+    assert stranger is None or stranger.category != "political"

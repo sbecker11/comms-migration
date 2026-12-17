@@ -112,6 +112,22 @@ rules:
     action:
       add_label: github_error
 
+  # Feedback forwards (Mail ⌃⌥⌘P -> +political) teach the political rule via
+  # scripts/learn_from_feedback.py. They must land in political, never in
+  # recruiter_job via the self-forward rule below (2026-12-16).
+  - description: "Political feedback forward (+political)"
+    active: true
+    combinator: all
+    expressions:
+      - field: from_url_pattern
+        comparator: matches
+        value: '(?i)^(scbboston@gmail\.com|shawnbecker\.recruiting@gmail\.com|sbecker@alum\.mit\.edu|[\w.+-]+@spexture\.com)$'
+      - field: to
+        comparator: contains
+        value: "+political@"
+    action:
+      add_label: political
+
   # A job alert or posting Shawn forwards to himself is his pick, and
   # job-tracker's triage reads only recruiter_job (its REQUIREMENTS ING-1c).
   # Without this rule each forward went to the LLM, which filed some under
@@ -132,6 +148,9 @@ rules:
       - field: to
         comparator: does_not_contain
         value: "+runfailures"
+      - field: to
+        comparator: does_not_contain
+        value: "+political@"
     action:
       add_label: recruiter_job
 

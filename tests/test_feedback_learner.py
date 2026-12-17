@@ -217,3 +217,20 @@ def test_load_config_defaults(tmp_path):
     p.write_text("hub_address: h@gmail.com\n")
     c = fl.load_config(p)
     assert c["tags"] == {} and c["min_domain_count"] == 1 and c["freemail_domains"] == []
+
+
+def test_apply_skips_combinator_all_rules():
+    text = (
+        "rules:\n"
+        "  - description: forward rule\n"
+        "    active: true\n"
+        "    combinator: all\n"
+        "    expressions:\n"
+        "      - field: from_url_pattern\n"
+        "        comparator: matches\n"
+        "        value: 'me'\n"
+        "    action:\n"
+        "      add_label: political\n"
+    )
+    with pytest.raises(ValueError):
+        fl.apply_domain_rules(text, "political", ["x.org"], source_tag="t", validate=False)
