@@ -112,6 +112,21 @@ rules:
     action:
       add_label: github_error
 
+  # Mail ⌃⌥⌘G forwards GitHub mail to +github (2026-12-17). File it with the
+  # other GitHub mail, never as recruiter_job via the self-forward rule below.
+  - description: "GitHub mail forwarded to +github"
+    active: true
+    combinator: all
+    expressions:
+      - field: from_url_pattern
+        comparator: matches
+        value: '(?i)^(scbboston@gmail\.com|shawnbecker\.recruiting@gmail\.com|sbecker@alum\.mit\.edu|[\w.+-]+@spexture\.com)$'
+      - field: to
+        comparator: contains
+        value: "+github@"
+    action:
+      add_label: github_error
+
   # Feedback forwards (Mail ⌃⌥⌘P -> +political) teach the political rule via
   # scripts/learn_from_feedback.py. They must land in political, never in
   # recruiter_job via the self-forward rule below (2026-12-16).
@@ -151,6 +166,9 @@ rules:
       - field: to
         comparator: does_not_contain
         value: "+political@"
+      - field: to
+        comparator: does_not_contain
+        value: "+github@"
     action:
       add_label: recruiter_job
 

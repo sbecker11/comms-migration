@@ -723,3 +723,16 @@ def test_real_config_files_plus_tag_forwards_by_tag() -> None:
         assert hit is not None and hit.category == "political", (subject, hit)
     stranger = engine.classify("someone@example.org", to_address="shawnbecker.recruiting+political@gmail.com")
     assert stranger is None or stranger.category != "political"
+
+
+def test_real_config_files_github_forwards_as_github_error() -> None:
+    # Mail ⌃⌥⌘G (2026-12-17) forwards GitHub mail to +github; it must not
+    # reach job-tracker triage through the self-forward recruiter_job rule.
+    engine = RulesEngine()
+    for subject in ["Fwd: [sbecker11/job-tracker] PR #42 merged", "FW: Your GitHub launch code"]:
+        hit = engine.classify(
+            "scbboston@gmail.com",
+            to_address="shawnbecker.recruiting+github@gmail.com",
+            subject=subject,
+        )
+        assert hit is not None and hit.category == "github_error", (subject, hit)
