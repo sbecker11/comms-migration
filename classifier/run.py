@@ -76,7 +76,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from classifier import gmail_client, llm_verdict_cache, rule_telemetry, spam_sweep_state
+from classifier import gmail_client, inbox_seen_state, llm_verdict_cache, rule_telemetry, spam_sweep_state
 from classifier.actions import ActionOutcome, execute_action
 from classifier.github_errors import DEFAULT_ROOT as GITHUB_ERRORS_ROOT
 from classifier.github_errors import record_github_error
@@ -116,6 +116,9 @@ class RunSummary:
     # Next hourly cycle picks them up — do not HALT the schedule for this.
     deferred_for_quota: int = 0
     github_errors_stored: int = 0
+    # Inbox messages skipped without a Gmail call because an earlier run
+    # classified them under the same rules (see inbox_seen_state).
+    skipped_already_classified: int = 0
 
 
 def _note_gmail_quota(exc: BaseException, *, processed: int, remaining: int, summary: RunSummary, where: str) -> bool:
@@ -154,6 +157,8 @@ def classify_and_act(
     spam_seen_path: Path | None = None,
     llm_verdicts_path: Path | None = None,
     github_errors_root: Path | None = None,
+    skip_seen: bool = True,
+    inbox_seen_path: Path | None = None,
 ) -> RunSummary:
     engine = rules_engine or RulesEngine()
     service = service or gmail_client.get_gmail_service(account)
@@ -173,8 +178,16 @@ def classify_and_act(
     verdicts = llm_verdict_cache.load(account, path=llm_verdicts_path) if use_llm_fallback else {}
     verdicts_changed = False
     hits_per_message: list[list[str]] = []
+    # A dry run changes nothing, so it neither skips nor records.
+    track_seen = skip_seen and not dry_run
+    fingerprint = inbox_seen_state.rules_fingerprint() if track_seen else ""
+    seen_ids = inbox_seen_state.load_seen(account, fingerprint, path=inbox_seen_path) if track_seen else []
+    seen = set(seen_ids)
 
     for i, message_id in enumerate(message_ids):
+        if message_id in seen:
+            summary.skipped_already_classified += 1
+            continue
         try:
             raw = gmail_client.fetch_message(service, message_id)
             message_kwargs = dict(
@@ -261,6 +274,15 @@ def classify_and_act(
             if _note_gmail_quota(exc, processed=i, remaining=remaining, summary=summary, where="classify"):
                 break
             raise
+
+        # Recorded as soon as its own action is done, so a run cut short by
+        # quota or a timeout keeps what it finished. A "fallback" result
+        # (no rule matched and the LLM was off or failed) is not recorded:
+        # a later run with the LLM must still see the message.
+        if track_seen and source != "fallback":
+            seen.add(message_id)
+            seen_ids.append(message_id)
+            inbox_seen_state.save_seen(account, fingerprint, seen_ids, path=inbox_seen_path)
 
         summary.by_category[category] = summary.by_category.get(category, 0) + 1
         summary.by_source[source] = summary.by_source.get(source, 0) + 1

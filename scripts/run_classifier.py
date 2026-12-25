@@ -44,6 +44,11 @@ def _print_report(summary) -> None:
         print(
             f"Deferred {summary.deferred_for_quota} message(s) after Gmail quota/transient error — next hour will retry."
         )
+    if getattr(summary, "skipped_already_classified", 0):
+        print(
+            f"Skipped {summary.skipped_already_classified} message(s) already classified under the current rules "
+            "(no Gmail call)."
+        )
     if summary.by_category:
         print("\nBy category:")
         for category, count in sorted(summary.by_category.items(), key=lambda kv: -kv[1]):
@@ -121,6 +126,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--llm-model", default=DEFAULT_LLM_MODEL)
     ap.add_argument(
+        "--reclassify",
+        action="store_true",
+        help="Classify every message in the query again, including ones an earlier run already classified "
+        "under the current rules (by default those are skipped without a Gmail call).",
+    )
+    ap.add_argument(
         "--include-spam",
         action="store_true",
         help="Also sweep the Spam folder: rules first (free), then a high-confidence-only LLM "
@@ -182,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         spam_limit=args.spam_limit,
         spam_min_confidence=args.spam_min_confidence,
         spam_categories=set(args.spam_categories) if args.spam_categories else None,
+        skip_seen=not args.reclassify,
     )
 
     if args.json:

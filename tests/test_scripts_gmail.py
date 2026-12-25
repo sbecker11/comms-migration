@@ -252,6 +252,7 @@ def test_run_classifier_defaults_apply_changes_with_the_llm_and_a_year_cutoff(mo
         "spam_limit": None,
         "spam_min_confidence": 0.75,
         "spam_categories": None,
+        "skip_seen": True,
     }
     captured = capsys.readouterr()
     assert captured.out.startswith(f"Account: {ACCOUNT}\n")

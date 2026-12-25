@@ -11,6 +11,7 @@ htmlcov/
 rules/senders.yaml
 rules/.rule_match_stats.json
 rules/.spam_sweep_seen.*.json
+rules/.inbox_seen.*.json
 rules/.llm_verdicts.*.json
 
 # Open and fixed GitHub failure copies. Mail bodies stay on this machine.

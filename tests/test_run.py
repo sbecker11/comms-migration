@@ -261,6 +261,9 @@ def test_second_run_reuses_the_llm_verdict_without_a_call(monkeypatch, tmp_path:
     kwargs = dict(
         account="personal_hub", dry_run=False, use_llm_fallback=True, rules_engine=engine,
         service=SimpleNamespace(), record_rule_telemetry=False, llm_verdicts_path=tmp_path / "verdicts.json",
+        # The second pass has to reach the message again: by default it is skipped as
+        # already classified (test_inbox_seen.py), which is the --reclassify case here.
+        skip_seen=False,
     )
 
     first = run_mod.classify_and_act(**kwargs)
