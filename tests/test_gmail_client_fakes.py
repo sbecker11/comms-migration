@@ -148,21 +148,76 @@ def test_is_gmail_rate_limit_detects_quota_403():
     assert not gmail_client.is_gmail_rate_limit(other)
 
 
-def test_execute_gmail_does_not_retry_quota():
-    class Once:
-        def __init__(self):
-            self.calls = 0
+@pytest.fixture(autouse=True)
+def _fresh_rate_limit_budget(monkeypatch):
+    """No real waiting in any test here, and an unused wait budget."""
+    monkeypatch.setattr(gmail_client, "_rate_limit_waited_s", 0.0)
+    monkeypatch.setattr(gmail_client.time, "sleep", lambda _s: None)
+
+
+class _LimitedThenOk:
+    def __init__(self, fails):
+        self.fails = fails
+        self.calls = 0
+
+    def execute(self):
+        self.calls += 1
+        if self.fails:
+            self.fails -= 1
+            raise _QuotaError()
+        return {"ok": True}
+
+
+def test_execute_gmail_waits_out_a_rate_limit_and_retries(capsys):
+    slept: list[float] = []
+    req = _LimitedThenOk(2)
+    assert gmail_client.execute_gmail(req, _sleep=slept.append) == {"ok": True}
+    assert req.calls == 3
+    assert slept == [5, 20]
+    err = capsys.readouterr().err
+    assert "Gmail rate limit: waiting 5s, then retry 1 of 3" in err
+    # job-tracker's fault report counts lines starting "Gmail quota exhausted".
+    assert "quota exhausted" not in err
+
+
+def test_execute_gmail_raises_when_the_limit_outlasts_the_waits():
+    slept: list[float] = []
+    req = _LimitedThenOk(99)
+    with pytest.raises(_QuotaError):
+        gmail_client.execute_gmail(req, _sleep=slept.append)
+    assert req.calls == 4
+    assert slept == [5, 20, 40]
+
+
+def test_rate_limit_waits_stop_when_the_process_budget_is_spent(monkeypatch):
+    monkeypatch.setattr(gmail_client, "_RATE_LIMIT_WAIT_BUDGET_S", 30.0)
+    slept: list[float] = []
+    with pytest.raises(_QuotaError):
+        gmail_client.execute_gmail(_LimitedThenOk(99), _sleep=slept.append)
+    assert slept == [5, 20]
+    later = _LimitedThenOk(99)
+    with pytest.raises(_QuotaError):
+        gmail_client.execute_gmail(later, _sleep=slept.append)
+    assert later.calls == 2 and slept == [5, 20, 5]
+    last = _LimitedThenOk(99)
+    with pytest.raises(_QuotaError):
+        gmail_client.execute_gmail(last, _sleep=slept.append)
+    assert last.calls == 1 and len(slept) == 3
+
+
+def test_execute_gmail_does_not_retry_other_errors():
+    class Boom:
+        calls = 0
 
         def execute(self):
             self.calls += 1
-            raise _QuotaError()
+            raise ValueError("bad input")
 
     slept: list[float] = []
-    req = Once()
-    with pytest.raises(_QuotaError):
+    req = Boom()
+    with pytest.raises(ValueError):
         gmail_client.execute_gmail(req, _sleep=slept.append)
-    assert req.calls == 1
-    assert slept == []
+    assert req.calls == 1 and slept == []
 
 
 def test_apply_label_propagates_quota():

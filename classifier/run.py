@@ -125,12 +125,13 @@ def _note_gmail_quota(exc: BaseException, *, processed: int, remaining: int, sum
     if gmail_client.is_gmail_rate_limit(exc):
         reason = "Gmail quota exhausted"
     elif gmail_client.is_gmail_transient(exc):
-        reason = f"Gmail transient error ({type(exc).__name__}: {exc})"
+        reason = f"Gmail transient error ({type(exc).__name__})"
     else:
         return False
     print(
         f"{reason} during {where} after {processed} message(s); "
-        f"deferring {remaining} to the next hour (exit 0, no HALT).",
+        f"deferring {remaining} to the next hour (exit 0, no HALT). "
+        f"Error: {gmail_client.one_line(exc)}",
         file=sys.stderr,
     )
     summary.deferred_for_quota += remaining

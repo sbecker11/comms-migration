@@ -19,6 +19,8 @@ import html
 import os
 import re
 import ssl
+import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parseaddr, parsedate_to_datetime
@@ -106,16 +108,59 @@ def is_gmail_transient(exc: BaseException) -> bool:
         return False
 
 
-def execute_gmail(request: Any, *, _sleep=None) -> Any:
-    """`request.execute()` — Gmail rate limits are not retried here.
+# A rate limit is a rolling 60-second allowance, so a short wait usually
+# clears it. The waits add up to a little over one minute per call, and to at
+# most `_RATE_LIMIT_WAIT_BUDGET_S` per process, so a limit that does not clear
+# cannot stall the rest of the hourly cycle: once the budget is spent every
+# call raises at once and the caller defers, as before. Same rule as
+# job-tracker `email/gmail_reader.py` (job-tracker REQUIREMENTS SYS-4a).
+_RATE_LIMIT_RETRY_DELAYS_S = (5, 20, 40)
+_RATE_LIMIT_WAIT_BUDGET_S = 180.0
+_rate_limit_waited_s = 0.0
 
-    Sleeping through a per-minute quota would stall Spexture IMAP and the
-    rest of the hourly cycle. `classify_and_act` catches these errors, leaves
-    remaining messages in the inbox, and returns so the next hour retries.
-    `_sleep` is accepted for call-site compatibility with older tests.
+
+def _retry_after_s(exc: BaseException) -> float | None:
+    """Seconds from a `Retry-After` response header, when Gmail sent one."""
+    resp = getattr(exc, "resp", None)
+    try:
+        value = resp.get("retry-after") if resp is not None else None
+        return float(value) if value is not None else None
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def one_line(exc: BaseException, limit: int = 300) -> str:
+    return " ".join(str(exc).split())[:limit]
+
+
+def execute_gmail(request: Any, *, _sleep=None) -> Any:
+    """`request.execute()`; a rate limit is waited out briefly and retried.
+
+    If the limit still stands after the waits, or this process has used its
+    wait budget, the error is raised unchanged. `classify_and_act` catches
+    it, leaves remaining messages in the inbox, and returns so the next hour
+    retries. `_sleep` replaces `time.sleep` in tests.
     """
-    del _sleep
-    return request.execute()
+    global _rate_limit_waited_s
+    sleep = _sleep or time.sleep
+    attempt = 0
+    while True:
+        try:
+            return request.execute()
+        except Exception as exc:
+            if not is_gmail_rate_limit(exc) or attempt >= len(_RATE_LIMIT_RETRY_DELAYS_S):
+                raise
+            wait = max(float(_RATE_LIMIT_RETRY_DELAYS_S[attempt]), _retry_after_s(exc) or 0.0)
+            if _rate_limit_waited_s + wait > _RATE_LIMIT_WAIT_BUDGET_S:
+                raise
+            attempt += 1
+            _rate_limit_waited_s += wait
+            print(
+                f"Gmail rate limit: waiting {wait:g}s, then retry {attempt} of "
+                f"{len(_RATE_LIMIT_RETRY_DELAYS_S)}. Error: {one_line(exc)}",
+                file=sys.stderr,
+            )
+            sleep(wait)
 
 
 def account_config_dir(account: str) -> Path:
