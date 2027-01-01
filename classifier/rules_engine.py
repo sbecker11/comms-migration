@@ -5,6 +5,9 @@ Combines:
   - `rules/rules.yaml`    (Layer 3, committed, no PII)         -> category,
      via the Mail.app-style rule engine in `classifier/rules_v2_engine.py`
   - `rules/actions.yaml`  (Layer 3 policy, committed)          -> action
+  - `rules/blocked.yaml`  (gitignored, PII, optional)          -> checked
+     before everything else: senders Shawn has blocked (e.g. suspected
+     scams). Same schema as rules.yaml; see rules/blocked.yaml.example.
 
 Returns `None` category when nothing matches, signaling the caller to fall
 back to the LLM classifier (`classifier/llm_classify.py`).
@@ -25,6 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SENDERS_PATH = REPO_ROOT / "rules" / "senders.yaml"
 DEFAULT_RULES_PATH = rules_v2_engine.DEFAULT_RULES_PATH
 DEFAULT_ACTIONS_PATH = REPO_ROOT / "rules" / "actions.yaml"
+DEFAULT_BLOCKED_PATH = REPO_ROOT / "rules" / "blocked.yaml"
 
 
 @dataclass
@@ -34,7 +38,7 @@ class RuleMatch:
     default_action: str
     human_in_loop: bool
     sensitivity: str
-    matched_on: str  # "rules" | "senders_known_professional" | "senders_known_personal"
+    matched_on: str  # "blocked" | "rules" | "senders_known_professional" | "senders_known_personal"
     confidence: float = 1.0
 
 
@@ -71,9 +75,18 @@ class RulesEngine:
         senders_path: Path = DEFAULT_SENDERS_PATH,
         rules_path: Path = DEFAULT_RULES_PATH,
         actions_path: Path = DEFAULT_ACTIONS_PATH,
+        blocked_path: Path | None = DEFAULT_BLOCKED_PATH,
     ) -> None:
         self.senders = _load_yaml(senders_path)
         self.rules = rules_v2_engine.load_rules(rules_path, actions_path=actions_path)
+        # Private blocklist: real names and addresses, so it lives in a
+        # gitignored file and is evaluated ahead of rules.yaml. Missing file
+        # (or blocked_path=None) means nothing is blocked.
+        self.blocked_rules = (
+            rules_v2_engine.load_rules(blocked_path, actions_path=actions_path)
+            if blocked_path is not None and blocked_path.exists()
+            else []
+        )
         self.actions = (_load_yaml(actions_path) or {}).get("categories", {})
 
     def action_for_category(self, category: str) -> dict[str, Any]:
@@ -150,8 +163,11 @@ class RulesEngine:
             date_sent=date_sent,
             date_received=date_received,
         )
-        category = rules_v2_engine.match_rules(self.rules, message)
-        matched_on = "rules"
+        category = rules_v2_engine.match_rules(self.blocked_rules, message)
+        matched_on = "blocked"
+        if category is None:
+            category = rules_v2_engine.match_rules(self.rules, message)
+            matched_on = "rules"
 
         if category is None:
             hub = self._known_hub(from_address)

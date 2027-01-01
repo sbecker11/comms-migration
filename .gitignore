@@ -24,3 +24,4 @@ var/
 # and OAuth tokens below stay plaintext-ignored, never committed in any form.
 credentials.json
 token.json
+rules/blocked.yaml

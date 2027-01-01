@@ -1,0 +1,37 @@
+# Location: comms-migration/rules/blocked.yaml.example — part of the comms-migration repo (sbecker11/comms-migration)
+# rules/blocked.yaml.example
+#
+# SCHEMA STUB — safe to commit. Contains only synthetic example data.
+#
+# The REAL file, rules/blocked.yaml, is GITIGNORED: it names real people and
+# addresses Shawn has blocked (suspected scams, harassment, persistent spam).
+# classifier/rules_engine.py checks it BEFORE rules/rules.yaml, so a blocked
+# sender wins over every other rule, including the LinkedIn InMail ones.
+# Same schema as rules/rules.yaml (validated against rules/rules_schema.json).
+#
+# LinkedIn InMail arrives from LinkedIn's shared addresses, so a LinkedIn
+# sender is blocked by matching the LinkedIn sender AND their name in the body.
+
+rules:
+  - description: "Blocked — suspected scam (example LinkedIn sender)"
+    active: true
+    combinator: all
+    expressions:
+      - field: from_url_pattern
+        comparator: matches
+        value: '@([\w-]+\.)*linkedin\.com$'
+      - field: body
+        comparator: contains
+        value: "Example Person"
+    action:
+      add_label: spam_unknown
+
+  - description: "Blocked — suspected scam (example email address)"
+    active: true
+    combinator: any
+    expressions:
+      - field: from
+        comparator: equals
+        value: "scammer@example.com"
+    action:
+      add_label: spam_unknown
